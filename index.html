@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CHEM-LAB — REPASO FINAL DE QUÍMICA</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Orbitron e Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Tone.js para Sonidos -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+    <style>
+        :root {
+            --neon-cyan: #00F0FF;
+            --neon-green: #00FF66;
+            --neon-yellow: #FFEA00;
+            --neon-pink: #FF007F;
+            --dark-bg: #05070A;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            user-select: none;
+            perspective: 1000px;
+        }
+
+        h1, h2, h3, .font-sci { font-family: 'Orbitron', sans-serif; }
+
+        .glass-panel {
+            background: rgba(11, 14, 20, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(0, 240, 255, 0.06);
+        }
+
+        /* Tarjetas de alternativas con efecto 3D Tilt */
+        .option-card {
+            background: rgba(30, 41, 59, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            transition: background 0.3s, border-color 0.3s, box-shadow 0.3s, transform 0.1s;
+            cursor: pointer;
+            transform-style: preserve-3d;
+        }
+        .option-content { transform: translateZ(20px); }
+        .option-card:hover {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 10px 30px rgba(0, 240, 255, 0.28), inset 0 0 15px rgba(0, 240, 255, 0.18);
+            background: rgba(15, 23, 42, 0.88);
+            z-index: 10;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(0, 240, 255, 0.4); }
+            50% { box-shadow: 0 0 30px rgba(0, 240, 255, 0.85); }
+        }
+        .btn-neon {
+            background: transparent;
+            border: 2px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            animation: pulse-glow 2s infinite;
+        }
+        .btn-neon:hover {
+            background: var(--neon-cyan);
+            color: var(--dark-bg);
+            box-shadow: 0 0 40px var(--neon-cyan);
+            transform: scale(1.04) translateY(-2px);
+        }
+
+        #chem-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: -5;
+            pointer-events: none;
+            background: radial-gradient(circle at center, #0B1220 0%, #030508 100%);
+        }
+
+        /* CHEM-Bot */
+        #chem-bot-container {
+            position: fixed; bottom: 18px; right: 20px; z-index: 100;
+            display: flex; align-items: flex-end;
+        }
+        .robot-hover { animation: float-slow 3s ease-in-out infinite; }
+        @keyframes float-slow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-12px); }
+        }
+        #speech-bubble {
+            background: rgba(11, 14, 20, 0.95);
+            border: 2px solid var(--neon-cyan);
+            border-radius: 18px 18px 0 18px;
+            padding: 12px 18px; margin-right: 12px; margin-bottom: 24px;
+            max-width: 280px; box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+            opacity: 0; transform: scale(0.85) translateY(15px);
+            transition: all 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-origin: bottom right;
+        }
+        #speech-bubble.active { opacity: 1; transform: scale(1) translateY(0); }
+
+        .robot-eye { animation: blink 4s infinite; transform-origin: center; }
+        @keyframes blink { 0%, 96%, 98% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+
+        .screen { display: none; opacity: 0; transition: opacity 0.45s ease-out; }
+        .screen.active { display: flex; opacity: 1; animation: slideUpFade 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(40px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .katex-display { margin: 0.4rem 0 !important; }
+
+        /* ===== Ajustes Repaso final: figuras, solucionario y responsive ===== */
+        .screen { min-height: 0; }
+        #screen-intro { overflow-y: auto; }
+        .scroll-area { min-height: 0; overflow-y: auto; overflow-x: hidden; }
+        #question-eq { overflow-x: auto; overflow-y: hidden; }
+        #question-eq .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+        .iso-svg { width: 100%; max-width: 440px; max-height: 32vh; display: block; }
+        .rel-grid { display: grid; grid-template-columns: auto auto; gap: .45rem 2.2rem; justify-content: center; }
+        .opt-text .katex { font-size: 1.05em; }
+        .step-list li { margin-bottom: .35rem; line-height: 1.6; }
+        .step-list li::marker { color: #00F0FF; font-weight: 800; font-family: 'Orbitron', sans-serif; }
+        .key-eq .katex-display { margin: 0 !important; text-align: left; }
+        .key-eq { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+        @media (max-width: 640px) {
+            #chem-bot-container { transform: scale(0.62); transform-origin: bottom right; right: 4px; bottom: 4px; }
+            #speech-bubble { max-width: 230px; }
+            .rel-grid { gap: .35rem 1rem; }
+            #timer-box { padding: .35rem .7rem; }
+        }
+        @media (max-height: 820px) and (min-width: 768px) {
+            .option-card { padding-top: .8rem !important; padding-bottom: .8rem !important; }
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col relative text-gray-100">
+
+    <!-- Fondo Dinámico -->
+    <canvas id="chem-canvas"></canvas>
+
+    <!-- ROBOT ASISTENTE CHEM-BOT -->
+    <div id="chem-bot-container">
+        <div id="speech-bubble" class="font-sci text-cyan-100 text-sm tracking-wide">
+            ¡Preparen sus fichas ópticas!
+        </div>
+        <div class="robot-hover cursor-pointer" onclick="chemBot.poke()">
+            <svg width="88" height="106" viewBox="0 0 100 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <line x1="50" y1="30" x2="50" y2="10" stroke="#00FF66" stroke-width="4"/>
+                <circle cx="50" cy="8" r="6" fill="#00FF66" class="animate-pulse"/>
+                <rect x="20" y="30" width="60" height="50" rx="15" fill="#1e293b" stroke="#00F0FF" stroke-width="3"/>
+                <rect x="28" y="40" width="44" height="25" rx="5" fill="#0B0E14" stroke="#00FF66" stroke-width="2"/>
+                <g id="robot-eyes">
+                    <rect x="35" y="48" width="10" height="8" rx="2" fill="#00F0FF" class="robot-eye"/>
+                    <rect x="55" y="48" width="10" height="8" rx="2" fill="#00F0FF" class="robot-eye"/>
+                </g>
+                <path d="M 30 80 L 70 80 L 65 100 L 35 100 Z" fill="#1e293b" stroke="#00F0FF" stroke-width="3"/>
+                <circle cx="50" cy="105" r="10" fill="#0B0E14" stroke="#00FF66" stroke-width="3"/>
+                <circle cx="50" cy="105" r="3" fill="#00FF66"/>
+            </svg>
+        </div>
+    </div>
+
+    <!-- PANTALLA INICIAL -->
+    <div id="screen-intro" class="screen active flex-col items-center w-full h-full p-4 sm:p-6 z-10 text-center">
+        <div class="glass-panel p-6 sm:p-10 md:p-12 rounded-3xl max-w-4xl w-full flex flex-col items-center relative overflow-hidden my-auto">
+            <div class="relative w-28 h-28 mb-5">
+                <i class="fas fa-flask text-6xl text-emerald-400 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse drop-shadow-[0_0_15px_#00FF66]"></i>
+                <i class="fas fa-atom text-7xl text-cyan-400 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-30 animate-[spin_6s_linear_infinite]"></i>
+            </div>
+
+            <h2 class="text-base sm:text-xl md:text-2xl text-cyan-300 font-sci tracking-widest mb-2 font-bold uppercase">
+                Química 3.º de Secundaria — Prof. Danny Torres
+            </h2>
+            <h1 class="text-3xl sm:text-4xl md:text-6xl font-bold font-sci bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 via-cyan-400 to-yellow-300 mb-5 drop-shadow-lg">
+                REPASO FINAL DE QUÍMICA
+            </h1>
+            <p class="text-base sm:text-lg md:text-xl text-gray-300 mb-8 max-w-2xl leading-relaxed">
+                Evaluación interactiva para pizarra digital y <span class="text-yellow-300 font-semibold">ficha óptica</span>.<br>
+                <strong>10 preguntas</strong> · <strong>3 minutos</strong> por cada reto.<br>
+                <span class="text-cyan-300 font-semibold">Leyes de los gases</span> (1–5) · <span class="text-emerald-300 font-semibold">Balanceo de ecuaciones</span> (6–10).<br>
+                Resuelve a mano en tu hoja y marca tu clave. Las respuestas se revelarán al finalizar.
+            </p>
+
+            <button onclick="startQuiz()" onmouseenter="SoundEngine.playHover()" class="btn-neon font-sci font-bold text-lg sm:text-xl md:text-2xl py-4 px-8 sm:px-12 rounded-full flex items-center gap-4 group">
+                <span>INICIAR EVALUACIÓN</span>
+                <i class="fas fa-play group-hover:translate-x-1 transition-transform"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- PANTALLA DEL CUESTIONARIO -->
+    <div id="screen-quiz" class="screen flex-col w-full h-full z-10 p-4 md:p-6">
+        <!-- Header -->
+        <header class="glass-panel rounded-2xl p-3 md:p-4 flex flex-wrap justify-between items-center mb-3 gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-full bg-emerald-900/50 flex items-center justify-center border border-emerald-400 shadow-[0_0_15px_rgba(0,255,102,0.5)]">
+                    <i class="fas fa-vial text-xl text-emerald-400"></i>
+                </div>
+                <div class="flex flex-col">
+                    <span class="font-sci text-2xl font-bold tracking-widest bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-cyan-400 leading-none">CHEM-LAB</span>
+                    <span class="text-xs font-sci text-yellow-300 tracking-wider mt-1">MODO FICHA ÓPTICA</span>
+                </div>
+            </div>
+
+            <!-- Reloj 3:00 y Controles de Pizarra -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 md:gap-5 font-sci">
+                <div class="flex flex-col items-center bg-slate-800/80 px-3 sm:px-4 py-1.5 rounded-xl border border-slate-600">
+                    <span class="text-[10px] text-cyan-400 uppercase tracking-widest">Pregunta</span>
+                    <span id="stat-question" class="text-xl text-white font-bold">1 / 10</span>
+                </div>
+
+                <div id="timer-box" class="flex items-center gap-2 bg-slate-900/90 px-5 py-2 rounded-xl border-2 border-yellow-400 shadow-[0_0_15px_rgba(255,234,0,0.3)]">
+                    <i class="fas fa-stopwatch text-yellow-400 text-xl"></i>
+                    <span id="timer-display" class="text-2xl md:text-3xl font-black text-yellow-300 tracking-widest">03:00</span>
+                </div>
+
+                <button id="btn-pause" onclick="togglePause()" onmouseenter="SoundEngine.playHover()" class="bg-slate-800 hover:bg-slate-700 border border-slate-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2">
+                    <i class="fas fa-pause"></i> <span>Pausar</span>
+                </button>
+
+                <button id="btn-next" onclick="nextQuestion()" onmouseenter="SoundEngine.playHover()" class="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-[0_0_15px_rgba(0,240,255,0.4)] transition flex items-center gap-2">
+                    <span id="btn-next-txt">Siguiente</span> <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Barra de progreso Global (10 preguntas) -->
+        <div class="w-full bg-slate-800/80 rounded-full h-2 mb-2 border border-slate-700 overflow-hidden">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-yellow-400 transition-all duration-500" style="width: 10%"></div>
+        </div>
+
+        <!-- Barra de Tiempo (3 minutos) -->
+        <div class="w-full bg-slate-900 rounded-full h-2 mb-4 overflow-hidden">
+            <div id="timer-bar" class="h-full bg-yellow-400 w-full transition-all duration-1000 ease-linear shadow-[0_0_10px_rgba(255,234,0,0.8)]"></div>
+        </div>
+
+        <!-- Contenedor Principal -->
+        <main class="flex-1 flex flex-col max-w-6xl mx-auto w-full gap-5 relative z-10 pb-24 scroll-area no-scrollbar pt-3">
+            <!-- Pregunta -->
+            <div class="glass-panel p-5 md:p-8 rounded-2xl border-l-4 border-l-emerald-400 relative shrink-0">
+                <div class="absolute -top-3.5 left-4 md:left-6 right-4 md:right-auto bg-slate-900 border border-emerald-400 text-emerald-300 text-[10px] sm:text-xs font-bold px-3 sm:px-4 py-1 rounded-full uppercase tracking-widest font-sci flex items-center gap-2 overflow-hidden whitespace-nowrap">
+                    <i class="fas fa-atom"></i> <span id="topic-text" class="truncate">Leyes de los gases</span>
+                </div>
+                <h2 id="question-text" class="text-lg sm:text-xl md:text-2xl font-semibold leading-relaxed mt-2 text-white"></h2>
+                <div id="question-eq" class="mt-4 py-3 px-4 rounded-xl bg-slate-900/80 border border-cyan-500/30 text-center text-lg sm:text-2xl md:text-4xl text-yellow-300 font-bold"></div>
+            </div>
+
+            <!-- 4 Alternativas -->
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 shrink-0"></div>
+        </main>
+    </div>
+
+    <!-- PANTALLA FINAL: CLAVES DE RESPUESTAS -->
+    <div id="screen-results" class="screen flex-col items-center justify-center w-full h-full p-3 md:p-6 z-10">
+        <div id="results-panel" class="glass-panel p-4 md:p-10 rounded-3xl max-w-5xl w-full flex flex-col items-center text-center overflow-y-auto overflow-x-hidden no-scrollbar max-h-full">
+
+            <!-- Vista previa antes de revelar claves -->
+            <div id="lock-view" class="flex flex-col items-center py-6">
+                <div class="w-24 h-24 rounded-full border-4 border-dashed border-yellow-400 flex items-center justify-center mb-5">
+                    <i class="fas fa-clipboard-check text-5xl text-yellow-400"></i>
+                </div>
+                <h1 class="text-3xl md:text-5xl font-bold font-sci text-white mb-3">EVALUACIÓN FINALIZADA</h1>
+                <p class="text-lg md:text-xl text-gray-300 max-w-xl mb-8">
+                    ¡Tiempo cumplido! Indique a los estudiantes que terminen de marcar su <span class="text-cyan-300 font-bold">ficha óptica</span> antes de mostrar las claves oficiales.
+                </p>
+                <button onclick="revealKeys()" onmouseenter="SoundEngine.playHover()" class="btn-neon font-sci font-bold text-base sm:text-xl py-4 px-6 sm:px-10 rounded-full flex items-center gap-3">
+                    <i class="fas fa-key"></i> REVELAR CLAVES DE RESPUESTAS
+                </button>
+            </div>
+
+            <!-- Vista de Claves Reveladas -->
+            <div id="keys-view" class="hidden w-full flex-col items-center">
+                <h1 class="text-2xl md:text-4xl font-bold font-sci bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-cyan-400 mb-2">
+                    CLAVES Y SOLUCIONARIO — REPASO FINAL DE QUÍMICA
+                </h1>
+                <p class="text-sm text-gray-400 font-sci uppercase tracking-widest mb-6">Química 3.º de Educación Secundaria</p>
+
+                <div id="keys-grid" class="grid grid-cols-1 gap-3 w-full text-left mb-6"></div>
+
+                <button onclick="location.reload()" onmouseenter="SoundEngine.playHover()" class="btn-neon font-sci font-bold text-lg py-3 px-10 rounded-full flex items-center gap-3">
+                    <i class="fas fa-redo"></i> REINICIAR EVALUACIÓN
+                </button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- Renderizado KaTeX ---
+    function formatKaTeX(text) {
+        if (typeof text !== 'string') return text;
+        const parts = text.split(/\$\$(.*?)\$\$/g);
+        let result = '';
+        parts.forEach((part, i) => {
+            if (i % 2 === 1) {
+                try { result += window.katex.renderToString(part, { throwOnError: false, displayMode: false }); }
+                catch (e) { result += part; }
+            } else {
+                result += part;
+            }
+        });
+        return result;
+    }
+
+    // --- Fondo Dinámico Canvas ---
+    function initBackground() {
+        const canvas = document.getElementById('chem-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize);
+        resize();
+
+        let time = 0;
+        const particles = Array.from({length: 32}).map(() => ({
+            x: Math.random() * width, y: Math.random() * height,
+            speed: 0.15 + Math.random() * 0.35, size: Math.random() * 3.5 + 1.5,
+            opacity: Math.random() * 0.5 + 0.15, isGreen: Math.random() > 0.5
+        }));
+
+        function drawWave(yOffset, amp, freq, spd, color, lw) {
+            ctx.beginPath(); ctx.lineWidth = lw; ctx.strokeStyle = color;
+            for (let x = 0; x < width; x += 10) {
+                const y = yOffset + Math.sin(x * freq + time * spd) * amp;
+                if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            drawWave(height * 0.28, 35, 0.005, 0.02, 'rgba(0, 240, 255, 0.1)', 2);
+            drawWave(height * 0.72, 50, 0.003, -0.015, 'rgba(0, 255, 102, 0.1)', 2.5);
+            drawWave(height * 0.5, 25, 0.007, 0.025, 'rgba(255, 234, 0, 0.08)', 1.5);
+
+            particles.forEach(p => {
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = p.isGreen ? `rgba(0, 255, 102, ${p.opacity})` : `rgba(0, 240, 255, ${p.opacity})`;
+                ctx.fill();
+                p.y -= p.speed;
+                p.x += Math.sin(time * 0.04 + p.y * 0.01) * 0.4;
+                if (p.y < -10) { p.y = height + 10; p.x = Math.random() * width; }
+            });
+            time++;
+            requestAnimationFrame(animate);
+        }
+        animate();
+    }
+    initBackground();
+
+    // --- Motor de Audio (Tone.js) ---
+    const SoundEngine = {
+        synth: null, hoverSynth: null, clickSynth: null, tickSynth: null,
+        init: async function() {
+            await Tone.start();
+            this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            this.synth.volume.value = -12;
+            this.hoverSynth = new Tone.Synth({ oscillator: { type: "triangle" }, envelope: { attack: 0.01, decay: 0.08, sustain: 0, release: 0.08 } }).toDestination();
+            this.hoverSynth.volume.value = -22;
+            this.clickSynth = new Tone.MembraneSynth().toDestination();
+            this.clickSynth.volume.value = -16;
+            this.tickSynth = new Tone.MetalSynth({ frequency: 220, envelope: { attack: 0.001, decay: 0.08, release: 0.01 } }).toDestination();
+            this.tickSynth.volume.value = -24;
+        },
+        playHover() { if (this.hoverSynth && Tone.context.state === 'running') this.hoverSynth.triggerAttackRelease("E6", "32n"); },
+        playClick() { if (this.clickSynth && Tone.context.state === 'running') this.clickSynth.triggerAttackRelease("G2", "16n"); },
+        playTick()  { if (this.tickSynth && Tone.context.state === 'running') this.tickSynth.triggerAttackRelease("32n"); },
+        playFanfare() {
+            if (!this.synth) return;
+            const now = Tone.now();
+            this.synth.triggerAttackRelease("C5", "16n", now);
+            this.synth.triggerAttackRelease("E5", "16n", now + 0.1);
+            this.synth.triggerAttackRelease("G5", "16n", now + 0.2);
+            this.synth.triggerAttackRelease("C6", "4n",  now + 0.3);
+        }
+    };
+
+    // --- CHEM-Bot ---
+    const chemBot = {
+        element: document.getElementById('speech-bubble'),
+        say(text, duration = 4500) {
+            this.element.innerHTML = text;
+            this.element.classList.add('active');
+            if (this.t) clearTimeout(this.t);
+            if (duration > 0) this.t = setTimeout(() => this.element.classList.remove('active'), duration);
+        },
+        poke() {
+            const tips = [
+                "Gases: ¡la temperatura siempre en kelvin! T(K) = T(°C) + 273.",
+                "Boyle: P·V = cte · Charles: V/T = cte · Gay-Lussac: P/T = cte.",
+                "Balanceo por tanteo: Metal → No Metal → H → O.",
+                "Verifica que la cantidad de átomos sea igual en ambos lados.",
+                "¡Marca con seguridad tu alternativa en la ficha óptica!"
+            ];
+            this.say(tips[Math.floor(Math.random() * tips.length)], 4000);
+            SoundEngine.playHover();
+        }
+    };
+
+    // --- 10 Preguntas: 1–5 Leyes de los gases (archivo 1) · 6–10 Balanceo (archivo 2) ---
+    /*QUIZ_JSON_START*/
+    const QUIZ_DATA = [
+ {
+  "block": "Leyes de los gases",
+  "topic": "Procesos restringidos",
+  "question": "<b>Relacione correctamente</b> cada proceso con la variable de estado que permanece constante:",
+  "eqHtml": "<div class=\"rel-grid text-left text-base md:text-2xl font-semibold\">\n<div class=\"text-cyan-300\">I. Proceso isotérmico</div><div class=\"text-yellow-300\">a. Presión constante</div>\n<div class=\"text-cyan-300\">II. Proceso isobárico</div><div class=\"text-yellow-300\">b. Volumen constante</div>\n<div class=\"text-cyan-300\">III. Proceso isocórico</div><div class=\"text-yellow-300\">c. Temperatura constante</div>\n</div>",
+  "options": [
+   "Ib, IIa, IIIc",
+   "Ic, IIa, IIIb",
+   "Ic, IIb, IIIa",
+   "Ia, IIb, IIIc"
+  ],
+  "correctIndex": 1,
+  "balancedEq": "\\text{I–c}\\quad \\text{II–a}\\quad \\text{III–b}",
+  "note": "Ic, IIa, IIIb",
+  "steps": [
+   "<b>Isotérmico</b>: <i>iso</i> = igual, <i>thermos</i> = calor → la <b>temperatura</b> es constante: $$T=\\text{cte}$$ → I–c.",
+   "<b>Isobárico</b>: <i>baros</i> = peso, presión → la <b>presión</b> es constante: $$P=\\text{cte}$$ → II–a.",
+   "<b>Isocórico</b> (isométrico): <i>khoros</i> = espacio → el <b>volumen</b> es constante: $$V=\\text{cte}$$ → III–b.",
+   "Respuesta: <b>Ic, IIa, IIIb</b>."
+  ]
+ },
+ {
+  "block": "Leyes de los gases",
+  "topic": "Proceso isobárico · Ley de Charles",
+  "question": "Si la presión de un gas permanece constante y ocupa <b>20 litros</b> a <b>60 K</b> de temperatura, determine su <b>volumen final</b> si su temperatura es de <b>120 K</b>.",
+  "eq": "P=\\text{cte}:\\quad V_1=20\\ \\text{L},\\ \\ T_1=60\\ \\text{K},\\ \\ T_2=120\\ \\text{K}",
+  "options": [
+   "40 L",
+   "80 L",
+   "160 L",
+   "20 L"
+  ],
+  "correctIndex": 0,
+  "balancedEq": "V_2=\\dfrac{20\\cdot 120}{60}=40\\ \\text{L}",
+  "note": "V₂ = 40 L",
+  "steps": [
+   "A presión constante se aplica la ley de Charles: $$\\dfrac{V_1}{T_1}=\\dfrac{V_2}{T_2}$$",
+   "Reemplazamos los datos (temperaturas ya en kelvin): $$\\dfrac{20\\ \\text{L}}{60\\ \\text{K}}=\\dfrac{V_2}{120\\ \\text{K}}$$",
+   "Despejamos: $$V_2=\\dfrac{20\\cdot 120}{60}=\\dfrac{2400}{60}=40\\ \\text{L}$$",
+   "Comprobación: la temperatura absoluta se duplica, entonces el volumen también se duplica ($$20\\to 40$$ L)."
+  ]
+ },
+ {
+  "block": "Leyes de los gases",
+  "topic": "Proceso isocórico · Ley de Gay-Lussac",
+  "question": "En un proceso <b>isocórico</b>, si la temperatura aumenta de <b>300 K</b> a <b>400 K</b>, determine la <b>presión final</b> si la inicial es <b>3 atm</b>.",
+  "eq": "V=\\text{cte}:\\quad P_1=3\\ \\text{atm},\\ \\ T_1=300\\ \\text{K},\\ \\ T_2=400\\ \\text{K}",
+  "options": [
+   "1 atm",
+   "2 atm",
+   "3 atm",
+   "4 atm"
+  ],
+  "correctIndex": 3,
+  "balancedEq": "P_2=\\dfrac{3\\cdot 400}{300}=4\\ \\text{atm}",
+  "note": "P₂ = 4 atm",
+  "steps": [
+   "A volumen constante se aplica la ley de Gay-Lussac: $$\\dfrac{P_1}{T_1}=\\dfrac{P_2}{T_2}$$",
+   "Reemplazamos: $$\\dfrac{3\\ \\text{atm}}{300\\ \\text{K}}=\\dfrac{P_2}{400\\ \\text{K}}$$",
+   "Despejamos: $$P_2=\\dfrac{3\\cdot 400}{300}=\\dfrac{1200}{300}=4\\ \\text{atm}$$",
+   "Si la temperatura aumenta, la presión también aumenta (son directamente proporcionales)."
+  ]
+ },
+ {
+  "block": "Leyes de los gases",
+  "topic": "Ley general de los gases",
+  "question": "Si la presión de un gas se <b>triplica</b> y su temperatura se <b>reduce a la mitad</b>, determine el <b>volumen final</b> si el inicial es de <b>12 L</b>.",
+  "eq": "P_2=3P_1,\\qquad T_2=\\dfrac{T_1}{2},\\qquad V_1=12\\ \\text{L}",
+  "options": [
+   "6 L",
+   "3 L",
+   "2 L",
+   "10 L"
+  ],
+  "correctIndex": 2,
+  "balancedEq": "V_2=12\\cdot\\dfrac{1}{3}\\cdot\\dfrac{1}{2}=2\\ \\text{L}",
+  "note": "V₂ = 2 L",
+  "steps": [
+   "Cambian las tres variables, usamos la ley general: $$\\dfrac{P_1V_1}{T_1}=\\dfrac{P_2V_2}{T_2}$$",
+   "Reemplazamos $$P_2=3P_1$$ y $$T_2=\\tfrac{T_1}{2}$$: $$\\dfrac{P_1\\cdot 12}{T_1}=\\dfrac{3P_1\\cdot V_2}{\\tfrac{T_1}{2}}=\\dfrac{6P_1V_2}{T_1}$$",
+   "Simplificamos $$P_1$$ y $$T_1$$: $$12=6V_2$$",
+   "Por lo tanto: $$V_2=\\dfrac{12}{6}=2\\ \\text{L}$$"
+  ]
+ },
+ {
+  "block": "Leyes de los gases",
+  "topic": "Isoterma · Ley de Boyle-Mariotte",
+  "question": "Una <b>isoterma</b> es la representación gráfica de un proceso gasométrico a temperatura constante: los volúmenes y las presiones absolutas de una misma masa de gas ideal son inversamente proporcionales. Determine la presión $$P_2$$.",
+  "eqHtml": "<svg viewBox=\"0 0 400 235\" class=\"iso-svg mx-auto\" role=\"img\" aria-label=\"Isoterma V versus P\">\n<defs><marker id=\"arr\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"4\" orient=\"auto\"><path d=\"M0,0 L8,4 L0,8 z\" fill=\"#00F0FF\"/></marker>\n<filter id=\"glow\"><feGaussianBlur stdDeviation=\"2.2\" result=\"b\"/><feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter></defs>\n<line x1=\"60\" y1=\"200\" x2=\"385\" y2=\"200\" stroke=\"#00F0FF\" stroke-width=\"2.5\" marker-end=\"url(#arr)\"/>\n<line x1=\"60\" y1=\"200\" x2=\"60\" y2=\"10\" stroke=\"#00F0FF\" stroke-width=\"2.5\" marker-end=\"url(#arr)\"/>\n<text x=\"345\" y=\"226\" fill=\"#67e8f9\" font-size=\"15\" font-family=\"Inter\" font-weight=\"700\">P(atm)</text>\n<text x=\"8\" y=\"22\" fill=\"#67e8f9\" font-size=\"15\" font-family=\"Inter\" font-weight=\"700\">V(L)</text>\n<polyline points=\"100.8,23.5 103.2,33.3 105.6,42.1 108.0,50.0 110.4,57.1 112.8,63.6 115.2,69.6 117.6,75.0 120.0,80.0 122.4,84.6 124.8,88.9 127.2,92.9 129.6,96.6 132.0,100.0 134.4,103.2 136.8,106.3 139.2,109.1 141.6,111.8 144.0,114.3 146.4,116.7 148.8,118.9 151.2,121.1 153.6,123.1 156.0,125.0 158.4,126.8 160.8,128.6 163.2,130.2 165.6,131.8 168.0,133.3 170.4,134.8 172.8,136.2 175.2,137.5 177.6,138.8 180.0,140.0 182.4,141.2 184.8,142.3 187.2,143.4 189.6,144.4 192.0,145.5 194.4,146.4 196.8,147.4 199.2,148.3 201.6,149.2 204.0,150.0 206.4,150.8 208.8,151.6 211.2,152.4 213.6,153.1 216.0,153.8 218.4,154.5 220.8,155.2 223.2,155.9 225.6,156.5 228.0,157.1 230.4,157.7 232.8,158.3 235.2,158.9 237.6,159.5 240.0,160.0 242.4,160.5 244.8,161.0 247.2,161.5 249.6,162.0 252.0,162.5 254.4,163.0 256.8,163.4 259.2,163.9 261.6,164.3 264.0,164.7 266.4,165.1 268.8,165.5 271.2,165.9 273.6,166.3 276.0,166.7 278.4,167.0 280.8,167.4 283.2,167.7 285.6,168.1 288.0,168.4 290.4,168.8 292.8,169.1 295.2,169.4 297.6,169.7 300.0,170.0 302.4,170.3 304.8,170.6 307.2,170.9 309.6,171.2 312.0,171.4 314.4,171.7 316.8,172.0 319.2,172.2 321.6,172.5 324.0,172.7 326.4,173.0 328.8,173.2 331.2,173.5 333.6,173.7 336.0,173.9 338.4,174.1 340.8,174.4 343.2,174.6\" fill=\"none\" stroke=\"#00FF66\" stroke-width=\"3.5\" filter=\"url(#glow)\"/>\n<line x1=\"60\" y1=\"50.0\" x2=\"108.0\" y2=\"50.0\" stroke=\"#FFEA00\" stroke-width=\"1.8\" stroke-dasharray=\"6 5\"/>\n<line x1=\"108.0\" y1=\"50.0\" x2=\"108.0\" y2=\"200\" stroke=\"#FFEA00\" stroke-width=\"1.8\" stroke-dasharray=\"6 5\"/>\n<line x1=\"60\" y1=\"170.0\" x2=\"300\" y2=\"170.0\" stroke=\"#FFEA00\" stroke-width=\"1.8\" stroke-dasharray=\"6 5\"/>\n<line x1=\"300\" y1=\"170.0\" x2=\"300\" y2=\"200\" stroke=\"#FFEA00\" stroke-width=\"1.8\" stroke-dasharray=\"6 5\"/>\n<circle cx=\"108.0\" cy=\"50.0\" r=\"6\" fill=\"#FF007F\" stroke=\"#fff\" stroke-width=\"1.5\"/>\n<circle cx=\"300\" cy=\"170.0\" r=\"6\" fill=\"#FF007F\" stroke=\"#fff\" stroke-width=\"1.5\"/>\n<text x=\"118.0\" y=\"44.0\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\" font-family=\"Orbitron\">1</text>\n<text x=\"304\" y=\"158.0\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\" font-family=\"Orbitron\">2</text>\n<text x=\"26\" y=\"55.0\" fill=\"#FFEA00\" font-size=\"16\" font-weight=\"700\" font-family=\"Inter\">20</text>\n<text x=\"38\" y=\"175.0\" fill=\"#FFEA00\" font-size=\"16\" font-weight=\"700\" font-family=\"Inter\">4</text>\n<text x=\"96.0\" y=\"222\" fill=\"#FFEA00\" font-size=\"16\" font-weight=\"700\" font-family=\"Inter\">0,8</text>\n<text x=\"290\" y=\"222\" fill=\"#FFEA00\" font-size=\"16\" font-weight=\"700\" font-family=\"Inter\">P</text><text x=\"301\" y=\"227\" fill=\"#FFEA00\" font-size=\"11\" font-weight=\"700\" font-family=\"Inter\">2</text>\n<text x=\"230\" y=\"70\" fill=\"#00FF66\" font-size=\"15\" font-weight=\"700\" font-family=\"Inter\">T = cte</text>\n</svg>",
+  "options": [
+   "1 atm",
+   "2 atm",
+   "3 atm",
+   "4 atm"
+  ],
+  "correctIndex": 3,
+  "balancedEq": "0{,}8\\cdot 20=P_2\\cdot 4\\ \\Rightarrow\\ P_2=4\\ \\text{atm}",
+  "note": "P₂ = 4 atm",
+  "steps": [
+   "Leemos el gráfico: estado 1 → $$P_1=0{,}8\\ \\text{atm},\\ V_1=20\\ \\text{L}$$; estado 2 → $$V_2=4\\ \\text{L},\\ P_2=\\,?$$",
+   "A temperatura constante se aplica la ley de Boyle-Mariotte: $$P_1V_1=P_2V_2$$",
+   "Reemplazamos: $$0{,}8\\cdot 20=P_2\\cdot 4\\ \\Rightarrow\\ 16=4P_2$$",
+   "Despejamos: $$P_2=\\dfrac{16}{4}=4\\ \\text{atm}$$ (el volumen disminuyó 5 veces y la presión aumentó 5 veces)."
+  ]
+ },
+ {
+  "block": "Balanceo de ecuaciones",
+  "topic": "Método del tanteo · Síntesis",
+  "question": "En la siguiente ecuación, la <b>suma de los coeficientes de reactantes y productos</b> es:",
+  "eq": "\\mathrm{C + H_2 \\rightarrow CH_4}",
+  "options": [
+   "2",
+   "3",
+   "4",
+   "6"
+  ],
+  "correctIndex": 2,
+  "balancedEq": "\\mathrm{C + 2H_2 \\rightarrow CH_4}",
+  "note": "Coeficientes: 1 + 2 + 1 = 4",
+  "steps": [
+   "Carbono: 1 átomo a la izquierda y 1 a la derecha → ya está balanceado.",
+   "Hidrógeno: 2 a la izquierda y 4 a la derecha → colocamos 2 delante del $$\\mathrm{H_2}$$.",
+   "Ecuación balanceada: $$\\mathrm{C + 2H_2 \\rightarrow CH_4}$$ (C: 1 = 1; H: 4 = 4).",
+   "Suma de coeficientes: $$1+2+1=4$$"
+  ]
+ },
+ {
+  "block": "Balanceo de ecuaciones",
+  "topic": "Combustión completa del benceno",
+  "question": "Balancee la ecuación y calcule la <b>suma de los coeficientes de los reactantes</b>:",
+  "eq": "\\mathrm{C_6H_6 + O_2 \\rightarrow CO_2 + H_2O}",
+  "options": [
+   "17",
+   "15",
+   "18",
+   "35"
+  ],
+  "correctIndex": 0,
+  "balancedEq": "\\mathrm{2C_6H_6 + 15O_2 \\rightarrow 12CO_2 + 6H_2O}",
+  "note": "Reactantes: 2 + 15 = 17",
+  "steps": [
+   "Carbono: 6 → $$\\mathrm{6CO_2}$$. Hidrógeno: 6 → $$\\mathrm{3H_2O}$$.",
+   "Oxígeno a la derecha: $$6\\cdot 2+3\\cdot 1=15$$ átomos → necesitamos $$\\tfrac{15}{2}\\,\\mathrm{O_2}$$.",
+   "Multiplicamos todo por 2 para tener enteros: $$\\mathrm{2C_6H_6 + 15O_2 \\rightarrow 12CO_2 + 6H_2O}$$ (C: 12; H: 12; O: 30).",
+   "Suma de coeficientes de los reactantes: $$2+15=17$$ (¡ojo! 35 es la suma total, no la de reactantes)."
+  ]
+ },
+ {
+  "block": "Balanceo de ecuaciones",
+  "topic": "Cociente de coeficientes",
+  "question": "En la siguiente ecuación, el <b>cociente entre la suma de coeficientes de los productos y la suma de coeficientes de los reactantes</b> es:",
+  "eq": "\\mathrm{KClO_3 + S \\rightarrow KCl + SO_2}",
+  "options": [
+   "$$\\dfrac{5}{4}$$",
+   "$$\\dfrac{3}{5}$$",
+   "1",
+   "$$\\dfrac{4}{5}$$"
+  ],
+  "correctIndex": 2,
+  "balancedEq": "\\mathrm{2KClO_3 + 3S \\rightarrow 2KCl + 3SO_2}",
+  "note": "Cociente: 5 / 5 = 1",
+  "steps": [
+   "K y Cl: 1 átomo en cada lado (en $$\\mathrm{KClO_3}$$ y $$\\mathrm{KCl}$$).",
+   "Oxígeno: 3 en $$\\mathrm{KClO_3}$$ y 2 en $$\\mathrm{SO_2}$$ → el MCM es 6: $$\\mathrm{2KClO_3}$$ y $$\\mathrm{3SO_2}$$.",
+   "Ajustamos K y Cl con $$\\mathrm{2KCl}$$ y el azufre con $$\\mathrm{3S}$$: $$\\mathrm{2KClO_3 + 3S \\rightarrow 2KCl + 3SO_2}$$ (K: 2; Cl: 2; O: 6; S: 3).",
+   "Productos: $$2+3=5$$; reactantes: $$2+3=5$$ → cociente $$\\dfrac{5}{5}=1$$"
+  ]
+ },
+ {
+  "block": "Balanceo de ecuaciones",
+  "topic": "Desplazamiento simple",
+  "question": "Una de las formas de producir gas hidrógeno es combinando hierro con ácido clorhídrico mediante un proceso exotérmico; además se produce tricloruro de hierro. La <b>suma de los coeficientes de los productos</b> de la siguiente ecuación es:",
+  "eq": "\\mathrm{Fe + HCl \\rightarrow FeCl_3 + H_2}",
+  "options": [
+   "2",
+   "3",
+   "4",
+   "5"
+  ],
+  "correctIndex": 3,
+  "balancedEq": "\\mathrm{2Fe + 6HCl \\rightarrow 2FeCl_3 + 3H_2}",
+  "note": "Productos: 2 + 3 = 5",
+  "steps": [
+   "Hierro (metal): 1 = 1. Cloro: 3 en $$\\mathrm{FeCl_3}$$ → $$\\mathrm{3HCl}$$.",
+   "Ahora hay 3 H a la izquierda y 2 a la derecha → el MCM es 6: $$\\mathrm{6HCl}$$ y $$\\mathrm{3H_2}$$.",
+   "Con 6 Cl necesitamos $$\\mathrm{2FeCl_3}$$ y entonces $$\\mathrm{2Fe}$$: $$\\mathrm{2Fe + 6HCl \\rightarrow 2FeCl_3 + 3H_2}$$ (Fe: 2; H: 6; Cl: 6).",
+   "Suma de coeficientes de los productos: $$2+3=5$$"
+  ]
+ },
+ {
+  "block": "Balanceo de ecuaciones",
+  "topic": "Combustión completa del propano",
+  "question": "El combustible <b>propano</b> ($$\\mathrm{C_3H_8}$$) reacciona con el oxígeno formando una reacción de <b>combustión completa</b> (se forman $$\\mathrm{CO_2}$$ y $$\\mathrm{H_2O}$$). Plantee la ecuación y determine la <b>suma de coeficientes de los reactantes</b>.",
+  "eq": "\\mathrm{C_3H_8 + O_2 \\rightarrow CO_2 + H_2O}",
+  "options": [
+   "1",
+   "5",
+   "6",
+   "4"
+  ],
+  "correctIndex": 2,
+  "balancedEq": "\\mathrm{C_3H_8 + 5O_2 \\rightarrow 3CO_2 + 4H_2O}",
+  "note": "Reactantes: 1 + 5 = 6",
+  "steps": [
+   "Combustión completa: $$\\mathrm{C_3H_8 + O_2 \\rightarrow CO_2 + H_2O}$$",
+   "Carbono: 3 → $$\\mathrm{3CO_2}$$. Hidrógeno: 8 → $$\\mathrm{4H_2O}$$.",
+   "Oxígeno a la derecha: $$3\\cdot 2+4\\cdot 1=10$$ → $$\\mathrm{5O_2}$$: $$\\mathrm{C_3H_8 + 5O_2 \\rightarrow 3CO_2 + 4H_2O}$$ (C: 3; H: 8; O: 10).",
+   "Suma de coeficientes de los reactantes: $$1+5=6$$"
+  ]
+ }
+];
+    /*QUIZ_JSON_END*/
+
+    const SECONDS_PER_QUESTION = 180; // 3 minutos
+    let currentQ = 0;
+    let timeRemaining = SECONDS_PER_QUESTION;
+    let timerInterval = null;
+    let isPaused = false;
+
+    function formatTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function applyTilt(el) {
+        el.addEventListener('mousemove', e => {
+            const r = el.getBoundingClientRect();
+            const rx = ((e.clientY - r.top - r.height / 2) / (r.height / 2)) * -8;
+            const ry = ((e.clientX - r.left - r.width / 2) / (r.width / 2)) * 8;
+            el.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg) scale3d(1.02,1.02,1.02)`;
+        });
+        el.addEventListener('mouseleave', () => {
+            el.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1,1,1)`;
+        });
+    }
+
+    async function startQuiz() {
+        await SoundEngine.init();
+        SoundEngine.playClick();
+        document.getElementById('screen-intro').classList.remove('active');
+        setTimeout(() => {
+            document.getElementById('screen-intro').style.display = 'none';
+            const qs = document.getElementById('screen-quiz');
+            qs.style.display = 'flex';
+            void qs.offsetWidth;
+            qs.classList.add('active');
+            loadQuestion();
+        }, 400);
+    }
+
+    function loadQuestion() {
+        const q = QUIZ_DATA[currentQ];
+        document.getElementById('stat-question').textContent = `${currentQ + 1} / ${QUIZ_DATA.length}`;
+        document.getElementById('progress-bar').style.width = `${((currentQ + 1) / QUIZ_DATA.length) * 100}%`;
+        document.getElementById('topic-text').textContent = `${q.block} · ${q.topic}`;
+        document.querySelector('#screen-quiz main').scrollTop = 0;
+        document.getElementById('question-text').innerHTML = formatKaTeX(q.question);
+        const eqBox = document.getElementById('question-eq');
+        if (q.eqHtml) { eqBox.innerHTML = q.eqHtml; }
+        else { window.katex.render(q.eq, eqBox, { displayMode: true, throwOnError: false }); }
+
+        document.getElementById('btn-next-txt').textContent = currentQ === QUIZ_DATA.length - 1 ? 'Finalizar' : 'Siguiente';
+
+        const container = document.getElementById('options-container');
+        container.innerHTML = '';
+        const letters = ['A', 'B', 'C', 'D'];
+
+        q.options.forEach((optText, idx) => {
+            const card = document.createElement('div');
+            card.className = 'option-card p-4 md:p-5 rounded-2xl flex items-center gap-4 opacity-0 translate-y-6';
+            card.style.transition = `background 0.3s, border-color 0.3s, box-shadow 0.3s, opacity 0.4s ease ${idx * 0.1}s, transform 0.4s ease ${idx * 0.1}s`;
+            card.innerHTML = `
+                <div class="option-content flex items-center gap-5 w-full pointer-events-none">
+                    <div class="w-12 h-12 md:w-14 md:h-14 rounded-full bg-slate-800 border-2 border-cyan-400/60 flex items-center justify-center font-sci font-black text-xl md:text-2xl text-yellow-300 shrink-0 shadow-inner">
+                        ${letters[idx]}
+                    </div>
+                    <p class="opt-text text-xl sm:text-2xl md:text-3xl font-bold text-white tracking-wide">${formatKaTeX(optText)}</p>
+                </div>`;
+            applyTilt(card);
+            card.onmouseenter = () => SoundEngine.playHover();
+            container.appendChild(card);
+
+            setTimeout(() => {
+                card.classList.remove('opacity-0', 'translate-y-6');
+                setTimeout(() => { card.style.transition = 'background 0.3s, border-color 0.3s, box-shadow 0.3s, transform 0.1s'; }, 350);
+            }, 40);
+        });
+
+        chemBot.say(`Pregunta ${currentQ + 1}: tienen 3 minutos. ¡Resuelvan con calma!`, 4000);
+        startTimer();
+    }
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        isPaused = false;
+        timeRemaining = SECONDS_PER_QUESTION;
+        updatePauseBtn();
+        updateTimerUI();
+
+        timerInterval = setInterval(() => {
+            if (isPaused) return;
+            timeRemaining--;
+            updateTimerUI();
+
+            if (timeRemaining <= 10 && timeRemaining > 0) SoundEngine.playTick();
+            if (timeRemaining <= 0) {
+                clearInterval(timerInterval);
+                SoundEngine.playFanfare();
+                chemBot.say("¡Tiempo terminado para esta pregunta! Pasando a la siguiente...", 3000);
+                setTimeout(() => nextQuestion(), 1800);
+            }
+        }, 1000);
+    }
+
+    function updateTimerUI() {
+        const display = document.getElementById('timer-display');
+        const bar = document.getElementById('timer-bar');
+        const box = document.getElementById('timer-box');
+
+        display.textContent = formatTime(timeRemaining);
+        bar.style.width = `${(timeRemaining / SECONDS_PER_QUESTION) * 100}%`;
+
+        if (timeRemaining <= 30) {
+            bar.className = 'h-full bg-red-500 w-full transition-all duration-1000 ease-linear shadow-[0_0_12px_rgba(239,68,68,0.9)]';
+            box.classList.replace('border-yellow-400', 'border-red-500');
+            display.classList.replace('text-yellow-300', 'text-red-400');
+        } else {
+            bar.className = 'h-full bg-yellow-400 w-full transition-all duration-1000 ease-linear shadow-[0_0_10px_rgba(255,234,0,0.8)]';
+            box.classList.replace('border-red-500', 'border-yellow-400');
+            display.classList.replace('text-red-400', 'text-yellow-300');
+        }
+    }
+
+    function togglePause() {
+        SoundEngine.playClick();
+        isPaused = !isPaused;
+        updatePauseBtn();
+        chemBot.say(isPaused ? "Temporizador en pausa." : "Temporizador reanudado.", 2500);
+    }
+
+    function updatePauseBtn() {
+        const btn = document.getElementById('btn-pause');
+        btn.innerHTML = isPaused
+            ? '<i class="fas fa-play text-emerald-400"></i> <span>Reanudar</span>'
+            : '<i class="fas fa-pause"></i> <span>Pausar</span>';
+    }
+
+    function nextQuestion() {
+        SoundEngine.playClick();
+        clearInterval(timerInterval);
+        currentQ++;
+        if (currentQ < QUIZ_DATA.length) {
+            loadQuestion();
+        } else {
+            showResultsScreen();
+        }
+    }
+
+    function showResultsScreen() {
+        const qs = document.getElementById('screen-quiz');
+        qs.classList.remove('active');
+        setTimeout(() => {
+            qs.style.display = 'none';
+            const rs = document.getElementById('screen-results');
+            rs.style.display = 'flex';
+            void rs.offsetWidth;
+            rs.classList.add('active');
+            chemBot.say("¡Evaluación concluida! Haz clic en el botón cuando estén listos para ver las claves.", 6000);
+        }, 400);
+    }
+
+    function revealKeys() {
+        SoundEngine.playFanfare();
+        confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 }, colors: ['#00FF66', '#00F0FF', '#FFEA00'] });
+
+        document.getElementById('lock-view').classList.add('hidden');
+        const keysView = document.getElementById('keys-view');
+        keysView.classList.remove('hidden');
+        keysView.classList.add('flex');
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const grid = document.getElementById('keys-grid');
+        grid.innerHTML = '';
+
+        QUIZ_DATA.forEach((q, idx) => {
+            if (idx === 0 || q.block !== QUIZ_DATA[idx - 1].block) {
+                const h = document.createElement('div');
+                h.className = 'font-sci font-bold text-sm md:text-base tracking-widest uppercase text-yellow-300 mt-2 flex items-center gap-2';
+                h.innerHTML = `<i class="fas ${idx === 0 ? 'fa-wind' : 'fa-scale-balanced'}"></i> Bloque ${idx === 0 ? '1' : '2'}: ${q.block} (P${idx + 1}–P${idx + 5})`;
+                grid.appendChild(h);
+            }
+            const keyLetter = letters[q.correctIndex];
+            const row = document.createElement('div');
+            row.className = 'bg-slate-900/85 border border-emerald-500/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4';
+            row.innerHTML = `
+                <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 basis-full sm:basis-0">
+                    <span class="font-sci font-black text-lg text-cyan-300 bg-slate-800 px-3 py-1.5 rounded-xl border border-cyan-500/40 shrink-0">P${idx + 1}</span>
+                    <div class="w-12 h-12 rounded-full bg-emerald-500 text-slate-950 font-sci font-black text-2xl flex items-center justify-center shadow-[0_0_15px_rgba(0,255,102,0.6)] shrink-0">
+                        ${keyLetter}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm text-gray-400 font-semibold">${q.topic} · <span class="text-emerald-300">${q.note}</span></div>
+                    </div>
+                </div>
+                <span class="font-sci text-sm text-emerald-400 font-bold bg-emerald-950/80 px-3 py-1 rounded-full border border-emerald-500/40">
+                    Clave: ${keyLetter}) ${formatKaTeX(q.options[q.correctIndex])}
+                </span>
+                <div class="key-eq w-full text-[15px] sm:text-lg md:text-xl text-yellow-300 font-bold bg-slate-950/60 border border-cyan-500/20 rounded-xl px-2 sm:px-3 py-2" id="key-eq-${idx}"></div>
+                <div class="w-full border-t border-cyan-500/20 pt-3">
+                    <div class="text-xs font-sci text-cyan-300 uppercase tracking-widest mb-2"><i class="fas fa-lightbulb text-yellow-300"></i> Explicación paso a paso</div>
+                    <ol class="step-list list-decimal pl-6 text-sm md:text-base xl:text-lg text-gray-200">
+                        ${q.steps.map(s => `<li>${formatKaTeX(s)}</li>`).join('')}
+                    </ol>
+                </div>`;
+            grid.appendChild(row);
+            window.katex.render(q.balancedEq, document.getElementById(`key-eq-${idx}`), { displayMode: false, throwOnError: false });
+        });
+
+        chemBot.say("¡Claves oficiales reveladas! Revisen sus fichas ópticas y lean la explicación de cada pregunta.", 5000);
+    }
+</script>
+</body>
+</html>
